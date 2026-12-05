@@ -1,78 +1,30 @@
 ---
-import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import PostCard from '../components/PostCard.astro';
 import GraphView from '../components/GraphView.astro';
+import ThemeToggle from '../components/ThemeToggle.astro';
 import { SITE } from '../config';
-import { formatShortDate } from '../lib/format';
 import { withBase } from '../lib/url';
-
-const posts = (await getCollection('posts', ({ data }) => !data.draft)).sort(
-  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
-);
-
-const columns = (await getCollection('columns', ({ data }) => !data.draft)).sort(
-  (a, b) => a.data.order - b.data.order
-);
-
-const countOf = (columnId: string) =>
-  posts.filter((p) => p.data.column === columnId).length;
-
-const latest = posts.slice(0, 6);
-const lastUpdated = posts[0]?.data.pubDate;
 ---
 
-<BaseLayout>
-  <section class="wrap hero">
-    <p class="eyebrow">Personal Column</p>
-    <h1>{SITE.slogan}</h1>
-    <p class="lede">{SITE.description}</p>
-    <div class="meta">
-      <span><strong>{posts.length}</strong> 篇文章</span>
-      <span><strong>{columns.length}</strong> 个专栏</span>
-      {lastUpdated && <span>最近更新 {formatShortDate(lastUpdated)}</span>}
-    </div>
-  </section>
+<BaseLayout bare>
+  <div class="map-page">
+    <header class="map-head">
+      <a class="map-brand" href={withBase('/')}>{SITE.title}</a>
+      <nav class="map-nav" aria-label="主导航">
+        {
+          SITE.nav.map((item) => (
+            <a href={withBase(item.href)}>{item.label}</a>
+          ))
+        }
+        <ThemeToggle />
+      </nav>
+    </header>
 
-  <div class="wrap">
     <GraphView />
+
+    <footer class="map-foot">
+      <span>© {SITE.author}</span>
+      <span class="map-hint">拖拽移动 · 滚轮缩放 · 点击节点进入</span>
+    </footer>
   </div>
-
-  {
-    columns.length > 0 && (
-      <section class="wrap section">
-        <div class="section-head">
-          <h2>专栏</h2>
-          <a class="more" href={withBase('/columns/')}>全部专栏 →</a>
-        </div>
-        <div class="columns-grid">
-          {columns.map((col) => (
-            <a class="column-card" href={withBase(`/columns/${col.id}/`)}>
-              <h3>{col.data.title}</h3>
-              <p>{col.data.description}</p>
-              <span class="count">{countOf(col.id)} 篇</span>
-            </a>
-          ))}
-        </div>
-      </section>
-    )
-  }
-
-  <section class="wrap section">
-    <div class="section-head">
-      <h2>最近</h2>
-      <a class="more" href={withBase('/posts/')}>全部文章 →</a>
-    </div>
-    {
-      latest.length > 0 ? (
-        <ul class="post-list">
-          {latest.map((post) => (
-            <PostCard post={post} />
-          ))}
-        </ul>
-      ) : (
-        <p class="empty-state">还没有文章。在 src/content/posts/ 里新建一个 .md 文件就开始写了。</p>
-      )
-    }
-  </section>
 </BaseLayout>

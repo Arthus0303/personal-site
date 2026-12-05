@@ -20,7 +20,6 @@ export const SITE = {
 
   // ── 导航 ─────────────────────────────────────────────────
   nav: [
-    { label: '专栏', href: '/columns/' },
     { label: '文章', href: '/posts/' },
     { label: '关于', href: '/about/' },
   ],

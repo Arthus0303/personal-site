@@ -1,86 +1,162 @@
 /* ────────────────────────────────────────────────────────────
-   站点地图（图 + 无 JS 兜底目录）
+   全屏站点地图（首页）
    ──────────────────────────────────────────────────────────── */
 
-.graph-section {
-  padding: 8px 0 56px;
+.map-page {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
-.graph-shell {
+.map-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 20px;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
+  backdrop-filter: saturate(160%) blur(8px);
+  -webkit-backdrop-filter: saturate(160%) blur(8px);
+  z-index: 10;
+}
+
+.map-brand {
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  color: var(--text);
+}
+
+.map-brand:hover {
+  opacity: 0.6;
+}
+
+.map-nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.map-nav a {
+  padding: 5px 10px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  border-radius: 5px;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.map-nav a:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.map-stage {
   position: relative;
-  height: 440px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
-  overflow: hidden;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
-.graph-canvas {
-  width: 100%;
-  height: 100%;
+.map-canvas {
+  position: absolute;
+  inset: 0;
   cursor: grab;
 }
 
-.graph-canvas:active {
+.map-canvas:active {
   cursor: grabbing;
 }
 
-/* 图渲染好之前 / JS 失败时显示目录 */
-.graph-fallback {
+.map-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 20px;
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
+  backdrop-filter: saturate(160%) blur(8px);
+  -webkit-backdrop-filter: saturate(160%) blur(8px);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  color: var(--faint);
+  z-index: 10;
+}
+
+/* 无 JS / 渲染失败时的目录 */
+.map-fallback {
   position: absolute;
   inset: 0;
   overflow: auto;
-  padding: 22px 24px;
-  background: var(--surface);
+  padding: 30px 24px;
+  background: var(--bg);
 }
 
-.graph-fallback ul {
+.map-fallback-title {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--faint);
+  margin: 0 0 16px;
+}
+
+.map-fallback ul {
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-.graph-fallback li {
+.map-fallback li {
   padding: 5px 0;
 }
 
-.graph-fallback a {
+.map-fallback a {
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  font-size: 0.93rem;
+  font-size: 0.9rem;
   color: var(--text);
-  transition: color 0.15s ease;
+  transition: opacity 0.15s ease;
 }
 
-.graph-fallback a:hover {
-  color: var(--accent);
+.map-fallback a:hover {
+  opacity: 0.55;
 }
+
+html[data-graph-ready] .map-fallback {
+  display: none;
+}
+
+/* ────────────────────────────────────────────────────────────
+   节点标记（目录与节点页共用）
+   ──────────────────────────────────────────────────────────── */
 
 .dot {
   display: inline-block;
   width: 8px;
   height: 8px;
-  border-radius: 50%;
+  border-radius: 2px;
   background: var(--muted);
   flex: none;
 }
 
 .dot-root {
-  width: 12px;
-  height: 12px;
-  background: var(--accent);
+  background: var(--text);
 }
 
 .dot-column {
-  width: 11px;
-  height: 11px;
   background: transparent;
-  border: 2px solid var(--accent);
+  border: 1.5px solid var(--text);
 }
 
 .dot-post {
-  background: var(--muted);
+  background: transparent;
+  border: 1px solid var(--faint);
 }
 
 .dot-note {
@@ -88,24 +164,16 @@
   border: 1px dashed var(--faint);
 }
 
-/* 图就绪后隐藏兜底目录 */
-html[data-graph-ready] .graph-fallback {
-  display: none;
-}
-
-html[data-graph-ready] .graph-shell {
-  background: var(--bg);
-}
-
 /* ────────────────────────────────────────────────────────────
    节点页
    ──────────────────────────────────────────────────────────── */
 
 .node-type {
-  font-size: 0.78rem;
-  letter-spacing: 0.14em;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--faint);
   margin: 0 0 10px;
 }
 
@@ -114,13 +182,15 @@ html[data-graph-ready] .graph-shell {
 }
 
 .node-block h2 {
-  font-family: var(--font-serif);
-  font-size: 1.05rem;
-  font-weight: 600;
-  margin: 0 0 14px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-weight: 500;
+  color: var(--faint);
+  margin: 0 0 12px;
   padding-bottom: 10px;
   border-bottom: 1px solid var(--line);
-  letter-spacing: 0.03em;
 }
 
 .node-children {
@@ -146,21 +216,21 @@ html[data-graph-ready] .graph-shell {
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  font-size: 0.96rem;
+  font-size: 0.95rem;
 }
 
 .node-children a:hover {
-  color: var(--accent);
+  opacity: 0.55;
 }
 
 .node-jump {
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   color: var(--faint);
   white-space: nowrap;
 }
 
 .node-jump:hover {
-  color: var(--accent);
+  color: var(--text);
 }
 
 .node-link {
@@ -169,25 +239,18 @@ html[data-graph-ready] .graph-shell {
 
 .node-link-btn {
   display: inline-block;
-  padding: 10px 20px;
-  border: 1px solid var(--accent);
-  border-radius: 999px;
-  font-size: 0.9rem;
-  color: var(--accent);
-  transition: background-color 0.18s ease, color 0.18s ease;
+  padding: 9px 20px;
+  border: 1px solid var(--text);
+  border-radius: 6px;
+  font-size: 0.85rem;
+  color: var(--text);
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .node-link-btn:hover {
-  background: var(--accent);
-  color: #fff;
+  background: var(--text);
+  color: var(--bg);
 }
-
-@media (max-width: 640px) {
-  .graph-shell {
-    height: 400px;
-  }
-}
-
 
 /* ────────────────────────────────────────────────────────────
    编辑器
@@ -202,44 +265,52 @@ html[data-graph-ready] .graph-shell {
 
 .btn {
   padding: 8px 14px;
-  font-size: 0.85rem;
+  font-size: 0.83rem;
   font-family: inherit;
   color: var(--text);
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 6px;
   cursor: pointer;
   transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
 }
 
 .btn:hover {
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--text);
 }
 
 .btn-primary {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: #fff;
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--bg);
 }
 
 .btn-primary:hover {
   background: transparent;
-  color: var(--accent);
+  color: var(--text);
 }
 
 .editor-meta {
   display: flex;
   gap: 16px;
-  font-size: 0.8rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
   color: var(--faint);
   margin-bottom: 10px;
   min-height: 1.2em;
 }
 
-#editor-status.ok { color: #2e7d52; }
-#editor-status.err { color: var(--accent); }
-#editor-status.busy { color: var(--muted); }
+#editor-status.ok {
+  color: #2f8f5b;
+}
+
+#editor-status.err {
+  color: #c0392b;
+}
+
+#editor-status.busy {
+  color: var(--muted);
+}
 
 .editor-shell {
   height: 560px;
@@ -260,13 +331,13 @@ html[data-graph-ready] .graph-shell {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
-  font-size: 0.86rem;
+  font-size: 0.85rem;
 }
 
 .token-box summary {
   cursor: pointer;
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: 0.83rem;
 }
 
 .token-help {
@@ -278,7 +349,7 @@ html[data-graph-ready] .graph-shell {
 .token-help code {
   font-family: var(--font-mono);
   font-size: 0.85em;
-  color: var(--accent);
+  color: var(--text);
 }
 
 .token-row {
@@ -292,19 +363,29 @@ html[data-graph-ready] .graph-shell {
   flex: 1 1 260px;
   padding: 8px 12px;
   font-family: var(--font-mono);
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   color: var(--text);
   background: var(--bg);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 .token-row input:focus {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--text);
   outline-offset: 1px;
 }
 
 @media (max-width: 640px) {
+  .map-head,
+  .map-foot {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .map-hint {
+    display: none;
+  }
+
   .editor-shell {
     height: 420px;
   }

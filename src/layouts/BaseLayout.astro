@@ -12,6 +12,8 @@ interface Props {
   publishedAt?: Date;
   updatedAt?: Date;
   noindex?: boolean;
+  /** 去掉站点页眉页脚，用于全屏页面（首页地图） */
+  bare?: boolean;
 }
 
 const {
@@ -21,6 +23,7 @@ const {
   publishedAt,
   updatedAt,
   noindex = false,
+  bare = false,
 } = Astro.props;
 
 const pageTitle = title
@@ -86,11 +89,11 @@ const jsonLd =
       })();
     </script>
   </head>
-  <body>
-    <Header />
+  <body class={bare ? 'bare' : undefined}>
+    {!bare && <Header />}
     <main>
       <slot />
     </main>
-    <Footer />
+    {!bare && <Footer />}
   </body>
 </html>

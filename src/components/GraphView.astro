@@ -6,43 +6,46 @@ import { withBase } from '../lib/url';
 const flat = flattenFromRoot();
 ---
 
-<section class="graph-section" aria-labelledby="graph-title">
-  <div class="section-head">
-    <h2 id="graph-title">站点地图</h2>
-    <span class="more">滚轮缩放 · 拖拽移动 · 点击节点</span>
+<div class="map-stage">
+  <div
+    id="graph-canvas"
+    class="map-canvas"
+    role="application"
+    aria-label="站点结构图，可用下方目录代替操作"
+  >
   </div>
 
-  <div class="graph-shell">
-    <div
-      id="graph-canvas"
-      class="graph-canvas"
-      role="application"
-      aria-label="站点结构图，可用下方目录代替操作"
-    >
-    </div>
-
-    <nav class="graph-fallback" aria-label="站点目录">
-      <ul>
-        {
-          flat.map(({ node, depth }) => (
-            <li style={`padding-left:${depth * 1.1}rem`}>
-              <a href={withBase(nodeHref(node.id))}>
-                <span class={`dot dot-${node.type}`} aria-hidden="true"></span>
-                {node.label}
-              </a>
-            </li>
-          ))
-        }
-      </ul>
-    </nav>
-  </div>
-</section>
+  <nav class="map-fallback" aria-label="站点目录">
+    <p class="map-fallback-title">站点目录</p>
+    <ul>
+      {
+        flat.map(({ node, depth }) => (
+          <li style={`padding-left:${depth * 1.15}rem`}>
+            <a href={withBase(nodeHref(node.id))}>
+              <span class={`dot dot-${node.type}`} aria-hidden="true" />
+              {node.label}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </nav>
+</div>
 
 <script>
   import graphData from '../data/graph.json';
   import { withBase } from '../lib/url';
 
   const el = document.getElementById('graph-canvas') as HTMLElement | null;
+
+  /** 按标签长度估算卡片宽度 */
+  const measure = (label: string) => {
+    let w = 0;
+    for (const ch of label) {
+      w += /[\u4e00-\u9fff\u3000-\u303f]/.test(ch) ? 13.4 : 7.6;
+    }
+    return Math.min(Math.max(Math.ceil(w) + 32, 84), 244);
+  };
 
   if (el && graphData.nodes.length > 0) {
     const start = async () => {
@@ -57,8 +60,8 @@ const flat = flattenFromRoot();
             muted: pick('--muted'),
             line: pick('--line'),
             surface: pick('--surface'),
-            accent: pick('--accent'),
             bg: pick('--bg'),
+            faint: pick('--faint'),
           };
         };
 
@@ -66,77 +69,84 @@ const flat = flattenFromRoot();
           {
             selector: 'node',
             style: {
+              shape: 'round-rectangle',
               'background-color': c.surface,
-              'border-width': 1.5,
-              'border-color': c.line,
+              'border-width': 1.2,
+              'border-color': c.text,
+              'corner-radius': 7,
+              width: 'data(w)',
+              height: 38,
               label: 'data(label)',
               color: c.text,
               'font-size': 13,
-              'font-family': 'inherit',
-              'text-valign': 'bottom',
+              'font-family':
+                '-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif',
+              'font-weight': 500,
+              'text-valign': 'center',
               'text-halign': 'center',
-              'text-margin-y': 9,
-              'text-wrap': 'wrap',
-              'text-max-width': 108,
-              width: 22,
-              height: 22,
-              'transition-property': 'opacity, border-color',
-              'transition-duration': 120,
+              'text-wrap': 'none',
+              'overlay-opacity': 0,
+              'transition-property': 'border-width, border-color, opacity, underlay-opacity',
+              'transition-duration': 130,
             },
           },
           {
             selector: 'node[type = "root"]',
             style: {
-              width: 44,
-              height: 44,
-              'background-color': c.accent,
-              'border-color': c.accent,
-              'font-size': 15,
+              'background-color': c.text,
+              color: c.bg,
+              'border-color': c.text,
               'font-weight': 600,
-              color: c.text,
             },
           },
           {
             selector: 'node[type = "column"]',
-            style: {
-              width: 32,
-              height: 32,
-              'border-width': 2,
-              'border-color': c.accent,
-              'font-weight': 600,
-            },
+            style: { 'border-width': 1.8, 'font-weight': 600 },
           },
           {
             selector: 'node[type = "post"]',
-            style: { width: 20, height: 20 },
+            style: { 'border-color': c.line },
           },
           {
             selector: 'node[type = "note"]',
             style: { 'border-style': 'dashed' },
           },
           {
+            selector: 'node.hl',
+            style: {
+              'border-width': 2.2,
+              'underlay-color': c.text,
+              'underlay-opacity': 0.07,
+              'underlay-padding': 7,
+              'underlay-shape': 'round-rectangle',
+            },
+          },
+          {
+            selector: 'node:selected',
+            style: { 'border-width': 2.4 },
+          },
+          {
             selector: 'edge',
             style: {
-              width: 1.2,
-              'line-color': c.line,
+              width: 1,
+              'line-color': c.faint,
               'curve-style': 'bezier',
-              'transition-property': 'opacity',
-              'transition-duration': 120,
+              'target-arrow-shape': 'triangle',
+              'target-arrow-color': c.faint,
+              'arrow-scale': 0.55,
+              'transition-property': 'line-color, opacity',
+              'transition-duration': 130,
             },
           },
           {
             selector: '.dim',
-            style: { opacity: 0.15 },
-          },
-          {
-            selector: ':selected',
-            style: { 'border-color': c.accent, 'border-width': 3 },
+            style: { opacity: 0.18 },
           },
         ];
 
         const elements = [
           ...graphData.nodes.map((n) => ({
-            data: { id: n.id, label: n.label, type: n.type },
+            data: { id: n.id, label: n.label, type: n.type, w: measure(n.label) },
             ...(n.position ? { position: n.position } : {}),
           })),
           ...graphData.edges.map((e) => ({
@@ -151,31 +161,33 @@ const flat = flattenFromRoot();
           elements,
           style: buildStyle(readColors()),
           layout: hasPositions
-            ? { name: 'preset', fit: true, padding: 48 }
+            ? { name: 'preset', fit: true, padding: 80 }
             : {
-                name: 'cose',
+                name: 'breadthfirst',
+                directed: true,
                 animate: false,
                 fit: true,
-                padding: 40,
-                nodeRepulsion: () => 9000,
-                idealEdgeLength: () => 120,
-                nodeOverlap: 36,
-                gravity: 0.9,
-                numIter: 1200,
+                padding: 80,
+                spacingFactor: 1.35,
                 nodeDimensionsIncludeLabels: true,
-                randomize: true,
+                avoidOverlap: true,
               },
-          minZoom: 0.35,
-          maxZoom: 2.5,
+          minZoom: 0.4,
+          maxZoom: 2.2,
           wheelSensitivity: 0.2,
           boxSelectionEnabled: false,
         });
 
-        // 节点少的时候 fit 会把图缩得很小，导致标签看不清，这里兜一个下限
-        if (cy.zoom() < 1) {
-          cy.zoom(1);
+        // 节点少时 fit 会缩得过小，兜一个下限
+        if (cy.zoom() < 0.85) {
+          cy.zoom(0.85);
+          cy.center();
+        } else if (cy.zoom() > 1.4) {
+          cy.zoom(1.4);
           cy.center();
         }
+
+        cy.center();
 
         cy.on('tap', 'node', (evt) => {
           const id = evt.target.id();
@@ -186,11 +198,13 @@ const flat = flattenFromRoot();
           const node = evt.target;
           cy.elements().addClass('dim');
           node.closedNeighborhood().removeClass('dim');
+          node.addClass('hl');
           el.style.cursor = 'pointer';
         });
 
-        cy.on('mouseout', 'node', () => {
+        cy.on('mouseout', 'node', (evt) => {
           cy.elements().removeClass('dim');
+          evt.target.removeClass('hl');
           el.style.cursor = 'grab';
         });
 
@@ -200,7 +214,7 @@ const flat = flattenFromRoot();
 
         document.documentElement.setAttribute('data-graph-ready', '');
       } catch (err) {
-        // 图挂了就保留目录，不让用户卡在空白区域
+        // 图挂了就保留目录，不让页面变成空白
         console.warn('[graph] 渲染失败，已回退到目录视图', err);
       }
     };
@@ -213,7 +227,7 @@ const flat = flattenFromRoot();
             void start();
           }
         },
-        { rootMargin: '300px' }
+        { rootMargin: '240px' }
       );
       io.observe(el);
     } else {
