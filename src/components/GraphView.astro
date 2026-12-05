@@ -16,8 +16,8 @@ const flat = flattenFromRoot();
   </div>
 
   <div class="map-controls" role="group" aria-label="布局方式">
-    <button type="button" data-layout="tree" class="on">层级</button>
-    <button type="button" data-layout="force">力导向</button>
+    <button type="button" data-layout="force" class="on">力导向</button>
+    <button type="button" data-layout="tree">层级</button>
   </div>
 
   <nav class="map-fallback" aria-label="站点目录">
@@ -42,15 +42,6 @@ const flat = flattenFromRoot();
   import { withBase } from '../lib/url';
 
   const el = document.getElementById('graph-canvas') as HTMLElement | null;
-
-  /** 按标签长度估算卡片宽度 */
-  const measure = (label: string) => {
-    let w = 0;
-    for (const ch of label) {
-      w += /[\u4e00-\u9fff\u3000-\u303f]/.test(ch) ? 13.4 : 7.6;
-    }
-    return Math.min(Math.max(Math.ceil(w) + 32, 84), 244);
-  };
 
   if (el && graphData.nodes.length > 0) {
     const start = async () => {
@@ -93,7 +84,7 @@ const flat = flattenFromRoot();
               'text-max-width': 120,
               'overlay-opacity': 0,
               'transition-property': 'border-width, border-color, opacity, underlay-opacity',
-              'transition-duration': 130,
+              'transition-duration': 120,
             },
           },
           {
@@ -120,30 +111,6 @@ const flat = flattenFromRoot();
             style: { width: 24, height: 24, 'border-width': 1.5, 'border-style': 'dashed' },
           },
           {
-            selector: 'node.hl',
-            style: {
-              'border-width': 4,
-              'underlay-color': c.text,
-              'underlay-opacity': 0.08,
-              'underlay-padding': 8,
-              'underlay-shape': 'ellipse',
-            },
-          },
-          {
-            selector: 'node:selected',
-            style: { 'border-width': 4 },
-          },
-          {
-            selector: 'edge',
-            style: {
-              width: 1.2,
-              'line-color': c.muted,
-              'curve-style': 'bezier',
-              'transition-property': 'line-color, opacity',
-              'transition-duration': 130,
-            },
-          },
-          {
             selector: 'node:active',
             style: {
               'border-width': 4.5,
@@ -154,6 +121,24 @@ const flat = flattenFromRoot();
             },
           },
           {
+            selector: 'node.hl',
+            style: {
+              'border-width': 4,
+              'underlay-color': c.text,
+              'underlay-opacity': 0.08,
+              'underlay-padding': 8,
+              'underlay-shape': 'ellipse',
+            },
+          },
+          {
+            selector: 'edge',
+            style: {
+              width: 1.2,
+              'line-color': c.muted,
+              'curve-style': 'bezier',
+            },
+          },
+          {
             selector: '.dim',
             style: { opacity: 0.15 },
           },
@@ -161,7 +146,7 @@ const flat = flattenFromRoot();
 
         const elements = [
           ...graphData.nodes.map((n) => ({
-            data: { id: n.id, label: n.label, type: n.type, w: measure(n.label) },
+            data: { id: n.id, label: n.label, type: n.type },
             ...(n.position ? { position: n.position } : {}),
           })),
           ...graphData.edges.map((e) => ({
@@ -169,61 +154,221 @@ const flat = flattenFromRoot();
           })),
         ];
 
-        const hasPositions = graphData.nodes.every((n) => Boolean(n.position));
-
-        const LAYOUTS: Record<string, any> = {
-          tree: {
-            name: 'breadthfirst',
-            directed: true,
-            animate: false,
-            fit: true,
-            padding: 80,
-            spacingFactor: 1.35,
-            nodeDimensionsIncludeLabels: true,
-            avoidOverlap: true,
-          },
-          force: {
-            name: 'cose',
-            animate: false,
-            fit: true,
-            padding: 60,
-            nodeRepulsion: () => 26000,
-            idealEdgeLength: () => 170,
-            nodeOverlap: 90,
-            gravity: 0.35,
-            numIter: 1500,
-            nodeDimensionsIncludeLabels: true,
-          },
+        const TREE_LAYOUT = {
+          name: 'breadthfirst',
+          directed: true,
+          animate: true,
+          animationDuration: 420,
+          fit: true,
+          padding: 90,
+          spacingFactor: 1.35,
+          nodeDimensionsIncludeLabels: true,
+          avoidOverlap: true,
         };
+
         const cy = cytoscape({
           container: el,
           elements,
           style: buildStyle(readColors()),
-          layout: hasPositions ? { name: 'preset', fit: true, padding: 80 } : LAYOUTS.tree,
-          minZoom: 0.4,
-          maxZoom: 2.2,
+          // 先摆一个规整的初始位置，物理引擎会从这里散开
+          layout: {
+            name: 'breadthfirst',
+            directed: true,
+            animate: false,
+            fit: true,
+            padding: 90,
+            spacingFactor: 1.35,
+            nodeDimensionsIncludeLabels: true,
+            avoidOverlap: true,
+          },
+          minZoom: 0.35,
+          maxZoom: 2.4,
           wheelSensitivity: 0.2,
           boxSelectionEnabled: false,
         });
 
-        // 节点少时 fit 会缩得过小，兜一个下限
-        if (cy.zoom() < 0.85) {
-          cy.zoom(0.85);
+        // 方便调试：控制台里可以直接访问 cy
+        (window as any).__cy = cy;
+
+        // ── 力导向物理 ─────────────────────────────────────
+        // 每个节点受三种力：
+        //   斥力  O(n²) 库仑力，让节点互相退开
+        //   弹力  沿连线，像弹簧一样把相连的节点拉向「自然长度」
+        //   向心力 轻微地把所有节点收拢，防止飘散
+        // 每帧积分一次速度和位置，alpha 随时间衰减，衰减到 0 就停。
+        const PHYS = {
+          repulsion: 46000, // 斥力强度
+          spring: 0.038, // 弹簧刚度
+          link: 185, // 弹簧自然长度（像素）
+          gravity: 0.0016, // 向心强度
+          damping: 0.82, // 速度阻尼
+          forceScale: 0.9, // 力 → 速度的换算系数
+          maxSpeed: 28, // 单帧最大位移，防止炸开
+          alphaDecay: 0.972, // 每帧衰减
+          alphaMin: 0.005,
+        };
+
+        const velocities = new Map<string, { x: number; y: number }>();
+        let alpha = 0;
+        let raf = 0;
+        let pinnedId: string | null = null;
+
+        const tick = () => {
+          const ns = cy.nodes();
+          const n = ns.length;
+          if (n === 0) return;
+
+          const px = new Float64Array(n);
+          const py = new Float64Array(n);
+          const fx = new Float64Array(n);
+          const fy = new Float64Array(n);
+          const ids: string[] = new Array(n);
+          const index = new Map<string, number>();
+
+          for (let i = 0; i < n; i++) {
+            const node = ns[i];
+            const p = node.position();
+            px[i] = p.x;
+            py[i] = p.y;
+            ids[i] = node.id();
+            index.set(node.id(), i);
+          }
+
+          // 斥力：两两相斥
+          for (let i = 0; i < n; i++) {
+            for (let j = i + 1; j < n; j++) {
+              let dx = px[i] - px[j];
+              let dy = py[i] - py[j];
+              let d2 = dx * dx + dy * dy;
+              if (d2 < 4) {
+                dx = (i % 2 ? 1 : -1) * (1 + (i % 3));
+                dy = (j % 2 ? 1 : -1) * (1 + (j % 3));
+                d2 = dx * dx + dy * dy;
+              }
+              const d = Math.sqrt(d2);
+              const f = PHYS.repulsion / d2;
+              const ux = dx / d;
+              const uy = dy / d;
+              fx[i] += ux * f;
+              fy[i] += uy * f;
+              fx[j] -= ux * f;
+              fy[j] -= uy * f;
+            }
+          }
+
+          // 弹力：沿每一条边
+          cy.edges().forEach((e: any) => {
+            const i = index.get(e.source().id());
+            const j = index.get(e.target().id());
+            if (i === undefined || j === undefined) return;
+            const dx = px[j] - px[i];
+            const dy = py[j] - py[i];
+            const d = Math.sqrt(dx * dx + dy * dy) || 0.01;
+            const f = (d - PHYS.link) * PHYS.spring;
+            const ux = dx / d;
+            const uy = dy / d;
+            fx[i] += ux * f;
+            fy[i] += uy * f;
+            fx[j] -= ux * f;
+            fy[j] -= uy * f;
+          });
+
+          // 向心力：朝质心
+          let cx = 0;
+          let cyc = 0;
+          for (let i = 0; i < n; i++) {
+            cx += px[i];
+            cyc += py[i];
+          }
+          cx /= n;
+          cyc /= n;
+          for (let i = 0; i < n; i++) {
+            fx[i] += (cx - px[i]) * PHYS.gravity;
+            fy[i] += (cyc - py[i]) * PHYS.gravity;
+          }
+
+          // 积分
+          cy.startBatch();
+          for (let i = 0; i < n; i++) {
+            if (ids[i] === pinnedId) continue;
+            const v = velocities.get(ids[i]) ?? { x: 0, y: 0 };
+            v.x = (v.x + fx[i] * alpha * PHYS.forceScale) * PHYS.damping;
+            v.y = (v.y + fy[i] * alpha * PHYS.forceScale) * PHYS.damping;
+
+            const speed = Math.hypot(v.x, v.y);
+            if (speed > PHYS.maxSpeed) {
+              v.x = (v.x / speed) * PHYS.maxSpeed;
+              v.y = (v.y / speed) * PHYS.maxSpeed;
+            }
+
+            velocities.set(ids[i], v);
+            ns[i].position({ x: px[i] + v.x, y: py[i] + v.y });
+          }
+          cy.endBatch();
+
+          alpha *= PHYS.alphaDecay;
+        };
+
+        const loop = () => {
+          if (alpha <= PHYS.alphaMin) {
+            raf = 0;
+            alpha = 0;
+            return;
+          }
+          tick();
+          raf = requestAnimationFrame(loop);
+        };
+
+        const kick = (a = 1) => {
+          alpha = Math.max(alpha, a);
+          if (!raf) raf = requestAnimationFrame(loop);
+        };
+
+        // 拖拽：抓住的节点被指针固定，其余节点受弹簧力被「拽过去」
+        cy.on('grab', 'node', (evt: any) => {
+          pinnedId = evt.target.id();
+          velocities.delete(pinnedId);
+          kick(0.9);
+        });
+
+        cy.on('drag', 'node', () => kick(0.85));
+
+        cy.on('dragfree', 'node', () => {
+          pinnedId = null;
+          kick(0.8);
+        });
+
+        // 缩放时也给一点活力，松手后自然回稳
+        cy.on('zoom', () => kick(0.35));
+
+        // ── 视图适配 ───────────────────────────────────────
+        if (cy.zoom() < 0.8) {
+          cy.zoom(0.8);
           cy.center();
         } else if (cy.zoom() > 1.4) {
           cy.zoom(1.4);
           cy.center();
         }
-
         cy.center();
 
+        // 入场：从规整布局开始，物理引擎把它揉成有机形状
+        kick(1);
+
+        // ── 布局切换 ───────────────────────────────────────
         const applyLayout = (mode: string) => {
-          cy.layout({ ...LAYOUTS[mode], animate: true, animationDuration: 380 }).run();
-          cy.one('layoutstop', () => {
-            if (cy.zoom() < 0.7) cy.zoom(0.7);
-            if (cy.zoom() > 1.4) cy.zoom(1.4);
-            cy.center();
-          });
+          if (mode === 'tree') {
+            alpha = 0;
+            if (raf) cancelAnimationFrame(raf);
+            raf = 0;
+            velocities.clear();
+            cy.layout(TREE_LAYOUT).run();
+            cy.one('layoutstop', () => {
+              if (cy.zoom() < 0.7) cy.zoom(0.7);
+              cy.center();
+            });
+          } else {
+            kick(1);
+          }
         };
 
         document.querySelectorAll('[data-layout]').forEach((btn) => {
@@ -235,58 +380,14 @@ const flat = flattenFromRoot();
             if (mode) applyLayout(mode);
           });
         });
-        // 拖拽时的橡皮筋：相邻节点跟着走一段，松手回弹
-        let dragState: null | {
-          id: string;
-          start: { x: number; y: number };
-          neighbors: Array<{ node: any; start: { x: number; y: number }; grip: number }>;
-        } = null;
 
-        const GRIP = 0.32;
-
-        cy.on('grab', 'node', (evt: any) => {
-          const node = evt.target;
-          const neighbors = node
-            .neighborhood()
-            .nodes()
-            .map((n: any) => ({
-              node: n,
-              start: { ...n.position() },
-              grip: GRIP,
-            }));
-          dragState = { id: node.id(), start: { ...node.position() }, neighbors };
-        });
-
-        cy.on('drag', 'node', (evt: any) => {
-          if (!dragState || evt.target.id() !== dragState.id) return;
-          const p = evt.target.position();
-          const dx = p.x - dragState.start.x;
-          const dy = p.y - dragState.start.y;
-          for (const item of dragState.neighbors) {
-            item.node.position({
-              x: item.start.x + dx * item.grip,
-              y: item.start.y + dy * item.grip,
-            });
-          }
-        });
-
-        cy.on('dragfree', 'node', () => {
-          if (!dragState) return;
-          for (const item of dragState.neighbors) {
-            item.node.animate(
-              { position: { ...item.start } },
-              { duration: 300, easing: 'ease-out-cubic' }
-            );
-          }
-          dragState = null;
-        });
-
-        cy.on('tap', 'node', (evt) => {
+        // ── 交互 ───────────────────────────────────────────
+        cy.on('tap', 'node', (evt: any) => {
           const id = evt.target.id();
           window.location.href = withBase(`/g/${id}/`);
         });
 
-        cy.on('mouseover', 'node', (evt) => {
+        cy.on('mouseover', 'node', (evt: any) => {
           const node = evt.target;
           cy.elements().addClass('dim');
           node.closedNeighborhood().removeClass('dim');
@@ -294,7 +395,7 @@ const flat = flattenFromRoot();
           el.style.cursor = 'pointer';
         });
 
-        cy.on('mouseout', 'node', (evt) => {
+        cy.on('mouseout', 'node', (evt: any) => {
           cy.elements().removeClass('dim');
           evt.target.removeClass('hl');
           el.style.cursor = 'grab';
