@@ -56,8 +56,10 @@ const repo = process.env.GITHUB_REPOSITORY || '';
       <div class="token-row">
         <input id="token-input" type="password" placeholder="github_pat_..." autocomplete="off" />
         <button type="button" class="btn" id="btn-token">保存令牌</button>
+        <button type="button" class="btn" id="btn-verify">检查令牌</button>
         <button type="button" class="btn" id="btn-token-clear">清除</button>
       </div>
+      <p class="token-help" id="verify-result"></p>
       <p class="token-help">
         令牌只存在这台电脑的浏览器里（localStorage），不会进仓库，也不会随页面发出去。
         仓库地址：<code id="repo-label">—</code>
@@ -124,8 +126,15 @@ const repo = process.env.GITHUB_REPOSITORY || '';
       return new TextDecoder().decode(bytes);
     };
 
-    const apiUrl = () => `https://api.github.com/repos/${REPO}/contents/${FILE_PATH}?ref=${BRANCH}`;
-    const headers = (withJson = false) => ({
+    const explain = (status: number, msg?: string) => {
+      const base = msg || `HTTP ${status}`;
+      if (status === 401) return `${base}（令牌无效或已过期，重新生成一个）`;
+      if (status === 403)
+        return `${base}（权限不足：Repository permissions → Contents 需要 Read and write，且 Repository access 要勾选 ${REPO}）`;
+      if (status === 404) return `${base}（仓库不在令牌授权范围内，或路径不对）`;
+      return base;
+    };
+    const apiUrl = () => `https://api.github.com/repos/${REPO}/contents/${FILE_PATH}?ref=${BRANCH}`;    const headers = (withJson = false) => ({
       Accept: 'application/vnd.github+json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(withJson ? { 'Content-Type': 'application/json' } : {}),
@@ -475,7 +484,7 @@ const repo = process.env.GITHUB_REPOSITORY || '';
           });
           if (!res.ok) {
             const err = await res.json().catch(() => ({}));
-            throw new Error(err.message || `HTTP ${res.status}`);
+            throw new Error(explain(res.status, err.message));
           }
           setStatus('已保存，约 1 分钟后上线', 'ok');
         } catch (err) {
@@ -491,6 +500,44 @@ const repo = process.env.GITHUB_REPOSITORY || '';
         setStatus('令牌已保存到本机', 'ok');
       });
 
+      document.getElementById('btn-verify')?.addEventListener('click', async () => {
+        const out = document.getElementById('verify-result') as HTMLElement;
+        const v = tokenInput.value.trim() || token;
+        if (!v) {
+          out.textContent = '先粘贴令牌';
+          return;
+        }
+        out.textContent = '检查中…';
+        try {
+          const me = await fetch('https://api.github.com/user', {
+            headers: { Authorization: `Bearer ${v}`, Accept: 'application/vnd.github+json' },
+          });
+          if (!me.ok) {
+            out.textContent = `令牌无效：HTTP ${me.status}（可能复制不全或已过期）`;
+            return;
+          }
+          const user = await me.json();
+          const repoRes = await fetch(apiUrl(), {
+            headers: { Authorization: `Bearer ${v}`, Accept: 'application/vnd.github+json' },
+          });
+          if (repoRes.status === 404) {
+            out.textContent = `登录身份 ${user.login} ✓，但读不到这个仓库 —— Repository access 里没勾 ${REPO}`;
+            return;
+          }
+          if (repoRes.status === 403) {
+            out.textContent = `登录身份 ${user.login} ✓，仓库可见，但 Contents 权限不足 —— 必须改成 Read and write`;
+            return;
+          }
+          if (!repoRes.ok) {
+            out.textContent = `登录身份 ${user.login} ✓，读取失败 HTTP ${repoRes.status}`;
+            return;
+          }
+          const j = await repoRes.json();
+          out.textContent = `✓ 令牌可用：${user.login}，能读取 ${FILE_PATH}（${j.size} 字节）`;
+        } catch (e) {
+          out.textContent = '检查失败：' + (e as Error).message;
+        }
+      });
       document.getElementById('btn-token-clear')?.addEventListener('click', () => {
         token = '';
         localStorage.removeItem(TOKEN_KEY);
