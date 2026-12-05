@@ -1,0 +1,458 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import '../../styles/graph.css';
+
+const repo = process.env.GITHUB_REPOSITORY || '';
+---
+
+<BaseLayout title="站点地图编辑器" description="编辑站点结构" noindex>
+  <section class="wrap page-title narrow">
+    <a class="back-link" href="/">← 回首页</a>
+    <h1>站点地图编辑器</h1>
+    <p>双击空白新建节点 · 从节点边缘拖出连线 · 双击节点改名 · Delete 删除 · 改完点保存</p>
+  </section>
+
+  <div class="wrap narrow section">
+    <div class="editor-bar">
+      <button type="button" class="btn" id="btn-new">新建节点</button>
+      <button type="button" class="btn" id="btn-link">设置链接</button>
+      <button type="button" class="btn" id="btn-delete">删除选中</button>
+      <button type="button" class="btn" id="btn-layout">重新布局</button>
+      <button type="button" class="btn" id="btn-fit">适配视图</button>
+      <button type="button" class="btn btn-primary" id="btn-save">保存到 GitHub</button>
+    </div>
+
+    <div class="editor-meta">
+      <span id="editor-status">就绪</span>
+      <span id="editor-count"></span>
+    </div>
+
+    <div id="editor-root" class="editor-shell" data-repo={repo}>
+      <div id="editor-canvas" class="editor-canvas"></div>
+    </div>
+
+    <details class="token-box">
+      <summary>GitHub 访问令牌设置</summary>
+      <p class="token-help">
+        保存需要一枚 <strong>Fine-grained token</strong>，只授权本仓库的
+        <code>Contents: Read and write</code> 权限即可。
+        到 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub 设置</a> 生成。
+      </p>
+      <div class="token-row">
+        <input id="token-input" type="password" placeholder="github_pat_..." autocomplete="off" />
+        <button type="button" class="btn" id="btn-token">保存令牌</button>
+        <button type="button" class="btn" id="btn-token-clear">清除</button>
+      </div>
+      <p class="token-help">
+        令牌只存在这台电脑的浏览器里（localStorage），不会进仓库，也不会随页面发出去。
+        仓库地址：<code id="repo-label">—</code>
+      </p>
+    </details>
+  </div>
+</BaseLayout>
+
+<script>
+  import graphData from '../../data/graph.json';
+
+  const root = document.getElementById('editor-root') as HTMLElement | null;
+  const canvas = document.getElementById('editor-canvas') as HTMLElement | null;
+  const statusEl = document.getElementById('editor-status') as HTMLElement;
+  const countEl = document.getElementById('editor-count') as HTMLElement;
+  const tokenInput = document.getElementById('token-input') as HTMLInputElement;
+  const repoLabel = document.getElementById('repo-label') as HTMLElement;
+
+  if (root && canvas) {
+    const REPO = root.dataset.repo || '';
+    const FILE_PATH = 'src/data/graph.json';
+    const BRANCH = 'main';
+    const TOKEN_KEY = 'anchor_gh_pat';
+
+    repoLabel.textContent = REPO || '未检测到（本地开发环境）';
+
+    let token = localStorage.getItem(TOKEN_KEY) || '';
+    tokenInput.value = token;
+
+    let sha: string | null = null;
+    let cy: any = null;
+
+    const setStatus = (text: string, kind: 'ok' | 'err' | 'busy' | '' = '') => {
+      statusEl.textContent = text;
+      statusEl.className = kind;
+    };
+
+    const refreshCount = () => {
+      if (!cy) return;
+      countEl.textContent = `${cy.nodes().length} 个节点 · ${cy.edges().length} 条连线`;
+    };
+
+    const toBase64 = (text: string) => {
+      const bytes = new TextEncoder().encode(text);
+      let binary = '';
+      bytes.forEach((b) => (binary += String.fromCharCode(b)));
+      return btoa(binary);
+    };
+
+    const fromBase64 = (b64: string) => {
+      const binary = atob(b64.replace(/\s/g, ''));
+      const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+      return new TextDecoder().decode(bytes);
+    };
+
+    const apiUrl = () =>
+      `https://api.github.com/repos/${REPO}/contents/${FILE_PATH}?ref=${BRANCH}`;
+
+    const headers = (withJson = false) => ({
+      Accept: 'application/vnd.github+json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(withJson ? { 'Content-Type': 'application/json' } : {}),
+    });
+
+    /** 拉取仓库里的最新版本，拿到 sha 和数据 */
+    const fetchRemote = async () => {
+      const res = await fetch(apiUrl(), { headers: headers() });
+      if (!res.ok) throw new Error(`读取失败 ${res.status}`);
+      const json = await res.json();
+      sha = json.sha;
+      return JSON.parse(fromBase64(json.content));
+    };
+
+    const serialize = () => {
+      const nodes = cy.nodes().map((n: any) => {
+        const d = n.data();
+        const p = n.position();
+        const node: Record<string, unknown> = {
+          id: d.id,
+          label: d.label,
+          type: d.type || 'note',
+        };
+        if (d.slug) node.slug = d.slug;
+        if (d.description) node.description = d.description;
+        node.position = { x: Math.round(p.x), y: Math.round(p.y) };
+        return node;
+      });
+
+      const edges = cy.edges().map((e: any) => ({
+        id: e.id(),
+        source: e.source().id(),
+        target: e.target().id(),
+      }));
+
+      return { version: 1, nodes, edges };
+    };
+
+    const buildStyle = (c: any) => [
+      {
+        selector: 'node',
+        style: {
+          'background-color': c.surface,
+          'border-width': 1.5,
+          'border-color': c.line,
+          label: 'data(label)',
+          color: c.text,
+          'font-size': 12,
+          'font-family': 'inherit',
+          'text-valign': 'bottom',
+          'text-margin-y': 8,
+          'text-wrap': 'wrap',
+          'text-max-width': 130,
+          width: 24,
+          height: 24,
+        },
+      },
+      {
+        selector: 'node[type = "root"]',
+        style: { width: 44, height: 44, 'background-color': c.accent, 'border-color': c.accent, 'font-size': 15 },
+      },
+      {
+        selector: 'node[type = "column"]',
+        style: { width: 34, height: 34, 'border-width': 2, 'border-color': c.accent, 'font-weight': 600 },
+      },
+      { selector: 'node[type = "post"]', style: { width: 22, height: 22 } },
+      { selector: 'node[type = "note"]', style: { 'border-style': 'dashed' } },
+      {
+        selector: 'edge',
+        style: {
+          width: 1.4,
+          'line-color': c.line,
+          'curve-style': 'bezier',
+          'target-arrow-shape': 'none',
+        },
+      },
+      { selector: ':selected', style: { 'border-color': c.accent, 'border-width': 3, 'line-color': c.accent } },
+    ];
+
+    const readColors = () => {
+      const s = getComputedStyle(document.documentElement);
+      const pick = (n: string) => s.getPropertyValue(n).trim();
+      return {
+        text: pick('--text'),
+        line: pick('--line'),
+        surface: pick('--surface'),
+        accent: pick('--accent'),
+      };
+    };
+
+    const boot = async () => {
+      setStatus('加载中…', 'busy');
+      const { default: cytoscape } = await import('cytoscape');
+
+      let data: any = graphData;
+      try {
+        const remote = await fetchRemote();
+        if (remote && Array.isArray(remote.nodes)) {
+          data = remote;
+          setStatus('已载入仓库最新版本');
+        }
+      } catch (err) {
+        setStatus('读不到仓库，使用内置数据');
+      }
+
+      const elements = [
+        ...data.nodes.map((n: any) => ({
+          data: { id: n.id, label: n.label, type: n.type || 'note', ...(n.slug ? { slug: n.slug } : {}), ...(n.description ? { description: n.description } : {}) },
+          ...(n.position ? { position: n.position } : {}),
+        })),
+        ...data.edges.map((e: any) => ({ data: { id: e.id, source: e.source, target: e.target } })),
+      ];
+
+      const hasPositions = data.nodes.every((n: any) => Boolean(n.position));
+
+      cy = cytoscape({
+        container: canvas,
+        elements,
+        style: buildStyle(readColors()),
+        layout: hasPositions
+          ? { name: 'preset', fit: true, padding: 50 }
+          : {
+              name: 'cose',
+              animate: false,
+              fit: true,
+              padding: 50,
+              nodeRepulsion: () => 9000,
+              idealEdgeLength: () => 120,
+              nodeOverlap: 36,
+              gravity: 0.9,
+              nodeDimensionsIncludeLabels: true,
+            },
+        wheelSensitivity: 0.2,
+        boxSelectionEnabled: true,
+      });
+
+      if (cy.zoom() < 0.9) {
+        cy.zoom(0.9);
+        cy.center();
+      }
+
+      refreshCount();
+      setStatus('就绪');
+
+      // 连线手柄
+      try {
+        const mod: any = await import('cytoscape-edgehandles');
+        const register = typeof mod.default === 'function' ? mod.default : mod.default?.default;
+        if (typeof register === 'function') {
+          cytoscape.use(register);
+        }
+
+        const eh = cy.edgehandles({
+          preview: true,
+          snap: true,
+          snapThreshold: 24,
+          handleNodes: 'node',
+          handlePosition: () => 'middle top',
+          edgeParams: () => ({}),
+        });
+        eh.enable();
+
+        cy.on('ehcomplete', (_evt: any, source: any, target: any, added: any) => {
+          const s = source.id();
+          const t = target.id();
+          const exists = cy
+            .edges()
+            .filter((e: any) => e.source().id() === s && e.target().id() === t);
+          if (exists.length > 1) {
+            added.remove();
+          } else {
+            added.data('id', `e${Date.now().toString(36)}`);
+          }
+          refreshCount();
+        });
+      } catch (err) {
+        console.warn('[editor] 连线扩展加载失败', err);
+      }
+
+      // 双击空白 → 新建节点
+      cy.on('dbltap', (evt: any) => {
+        if (evt.target !== cy) return;
+        const label = prompt('新节点标题', '新节点');
+        if (!label) return;
+        const id = `n${Date.now().toString(36)}`;
+        const selected = cy.$('node:selected');
+        const node = cy.add({
+          group: 'nodes',
+          data: { id, label, type: 'note' },
+          position: evt.position,
+        });
+        if (selected.length === 1) {
+          cy.add({
+            group: 'edges',
+            data: {
+              id: `e${Date.now().toString(36)}`,
+              source: selected[0].id(),
+              target: id,
+            },
+          });
+        }
+        refreshCount();
+        node.select();
+      });
+
+      // 双击节点 → 改名
+      cy.on('dbltap', 'node', (evt: any) => {
+        const node = evt.target;
+        const next = prompt('节点标题', node.data('label'));
+        if (next) node.data('label', next);
+      });
+
+      refreshCount();
+    };
+
+    // ── 工具栏 ─────────────────────────────────────────────
+    document.getElementById('btn-new')?.addEventListener('click', () => {
+      if (!cy) return;
+      const label = prompt('新节点标题', '新节点');
+      if (!label) return;
+      const selected = cy.$('node:selected');
+      const base = selected.length === 1 ? selected[0].position() : { x: 0, y: 0 };
+      const id = `n${Date.now().toString(36)}`;
+      cy.add({
+        group: 'nodes',
+        data: { id, label, type: 'note' },
+        position: { x: base.x + 90, y: base.y + 60 },
+      });
+      if (selected.length === 1) {
+        cy.add({
+          group: 'edges',
+          data: { id: `e${Date.now().toString(36)}`, source: selected[0].id(), target: id },
+        });
+      }
+      refreshCount();
+    });
+
+    document.getElementById('btn-link')?.addEventListener('click', () => {
+      if (!cy) return;
+      const selected = cy.$('node:selected');
+      if (selected.length !== 1) {
+        setStatus('先选中一个节点', 'err');
+        return;
+      }
+      const node = selected[0];
+      const current = node.data('slug') || '';
+      const slug = prompt('链接到哪篇文章 / 专栏的 slug？（留空表示纯节点）', current);
+      if (slug === null) return;
+      if (slug.trim()) node.data('slug', slug.trim());
+      else node.removeData('slug');
+      const type = slug.trim() ? prompt('类型：post 或 column？', node.data('type') === 'column' ? 'column' : 'post') : null;
+      if (type === 'post' || type === 'column') node.data('type', type);
+      setStatus('已更新链接');
+    });
+
+    document.getElementById('btn-delete')?.addEventListener('click', () => {
+      if (!cy) return;
+      cy.$(':selected').remove();
+      refreshCount();
+      setStatus('已删除选中元素');
+    });
+
+    document.getElementById('btn-layout')?.addEventListener('click', () => {
+      if (!cy) return;
+      cy.layout({
+        name: 'cose',
+        animate: true,
+        padding: 50,
+        nodeRepulsion: () => 9000,
+        idealEdgeLength: () => 130,
+      }).run();
+    });
+
+    document.getElementById('btn-fit')?.addEventListener('click', () => cy?.fit(undefined, 50));
+
+    document.getElementById('btn-token')?.addEventListener('click', () => {
+      const v = tokenInput.value.trim();
+      if (!v) return;
+      token = v;
+      localStorage.setItem(TOKEN_KEY, v);
+      setStatus('令牌已保存到本机', 'ok');
+    });
+
+    document.getElementById('btn-token-clear')?.addEventListener('click', () => {
+      token = '';
+      localStorage.removeItem(TOKEN_KEY);
+      tokenInput.value = '';
+      setStatus('令牌已清除');
+    });
+
+    document.getElementById('btn-save')?.addEventListener('click', async () => {
+      if (!cy) return;
+      if (!REPO) {
+        setStatus('本地环境无法保存', 'err');
+        return;
+      }
+      if (!token) {
+        setStatus('先设置 GitHub 令牌', 'err');
+        document.querySelector('.token-box')?.setAttribute('open', '');
+        return;
+      }
+
+      setStatus('保存中…', 'busy');
+      try {
+        // 重新取一次 sha，避免并发修改导致 409
+        const head = await fetch(apiUrl(), { headers: headers() });
+        if (head.ok) {
+          const j = await head.json();
+          sha = j.sha;
+        }
+
+        const content = `${JSON.stringify(serialize(), null, 2)}\n`;
+        const body: Record<string, unknown> = {
+          message: `graph: 更新站点地图 ${new Date().toLocaleString('zh-CN')}`,
+          content: toBase64(content),
+          branch: BRANCH,
+        };
+        if (sha) body.sha = sha;
+
+        const res = await fetch(`https://api.github.com/repos/${REPO}/contents/${FILE_PATH}`, {
+          method: 'PUT',
+          headers: headers(true),
+          body: JSON.stringify(body),
+        });
+
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.message || `HTTP ${res.status}`);
+        }
+
+        setStatus('已保存，约 1 分钟后上线', 'ok');
+      } catch (err) {
+        setStatus(`保存失败：${(err as Error).message}`, 'err');
+      }
+    });
+
+    // Delete 键删除
+    document.addEventListener('keydown', (e) => {
+      if (!cy) return;
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        const sel = cy.$(':selected');
+        if (sel.length > 0) {
+          e.preventDefault();
+          sel.remove();
+          refreshCount();
+        }
+      }
+    });
+
+    void boot();
+  }
+</script>

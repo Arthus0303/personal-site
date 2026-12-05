@@ -2,6 +2,7 @@
 import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PostCard from '../components/PostCard.astro';
+import GraphView from '../components/GraphView.astro';
 import { SITE } from '../config';
 import { formatShortDate } from '../lib/format';
 import { withBase } from '../lib/url';
@@ -32,6 +33,10 @@ const lastUpdated = posts[0]?.data.pubDate;
       {lastUpdated && <span>最近更新 {formatShortDate(lastUpdated)}</span>}
     </div>
   </section>
+
+  <div class="wrap">
+    <GraphView />
+  </div>
 
   {
     columns.length > 0 && (

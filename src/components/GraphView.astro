@@ -1,0 +1,223 @@
+---
+import '../styles/graph.css';
+import { flattenFromRoot, nodeHref } from '../lib/graph';
+import { withBase } from '../lib/url';
+
+const flat = flattenFromRoot();
+---
+
+<section class="graph-section" aria-labelledby="graph-title">
+  <div class="section-head">
+    <h2 id="graph-title">站点地图</h2>
+    <span class="more">滚轮缩放 · 拖拽移动 · 点击节点</span>
+  </div>
+
+  <div class="graph-shell">
+    <div
+      id="graph-canvas"
+      class="graph-canvas"
+      role="application"
+      aria-label="站点结构图，可用下方目录代替操作"
+    >
+    </div>
+
+    <nav class="graph-fallback" aria-label="站点目录">
+      <ul>
+        {
+          flat.map(({ node, depth }) => (
+            <li style={`padding-left:${depth * 1.1}rem`}>
+              <a href={withBase(nodeHref(node.id))}>
+                <span class={`dot dot-${node.type}`} aria-hidden="true"></span>
+                {node.label}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+  </div>
+</section>
+
+<script>
+  import graphData from '../data/graph.json';
+  import { withBase } from '../lib/url';
+
+  const el = document.getElementById('graph-canvas') as HTMLElement | null;
+
+  if (el && graphData.nodes.length > 0) {
+    const start = async () => {
+      try {
+        const { default: cytoscape } = await import('cytoscape');
+
+        const readColors = () => {
+          const s = getComputedStyle(document.documentElement);
+          const pick = (name: string) => s.getPropertyValue(name).trim();
+          return {
+            text: pick('--text'),
+            muted: pick('--muted'),
+            line: pick('--line'),
+            surface: pick('--surface'),
+            accent: pick('--accent'),
+            bg: pick('--bg'),
+          };
+        };
+
+        const buildStyle = (c: ReturnType<typeof readColors>) => [
+          {
+            selector: 'node',
+            style: {
+              'background-color': c.surface,
+              'border-width': 1.5,
+              'border-color': c.line,
+              label: 'data(label)',
+              color: c.text,
+              'font-size': 13,
+              'font-family': 'inherit',
+              'text-valign': 'bottom',
+              'text-halign': 'center',
+              'text-margin-y': 9,
+              'text-wrap': 'wrap',
+              'text-max-width': 108,
+              width: 22,
+              height: 22,
+              'transition-property': 'opacity, border-color',
+              'transition-duration': 120,
+            },
+          },
+          {
+            selector: 'node[type = "root"]',
+            style: {
+              width: 44,
+              height: 44,
+              'background-color': c.accent,
+              'border-color': c.accent,
+              'font-size': 15,
+              'font-weight': 600,
+              color: c.text,
+            },
+          },
+          {
+            selector: 'node[type = "column"]',
+            style: {
+              width: 32,
+              height: 32,
+              'border-width': 2,
+              'border-color': c.accent,
+              'font-weight': 600,
+            },
+          },
+          {
+            selector: 'node[type = "post"]',
+            style: { width: 20, height: 20 },
+          },
+          {
+            selector: 'node[type = "note"]',
+            style: { 'border-style': 'dashed' },
+          },
+          {
+            selector: 'edge',
+            style: {
+              width: 1.2,
+              'line-color': c.line,
+              'curve-style': 'bezier',
+              'transition-property': 'opacity',
+              'transition-duration': 120,
+            },
+          },
+          {
+            selector: '.dim',
+            style: { opacity: 0.15 },
+          },
+          {
+            selector: ':selected',
+            style: { 'border-color': c.accent, 'border-width': 3 },
+          },
+        ];
+
+        const elements = [
+          ...graphData.nodes.map((n) => ({
+            data: { id: n.id, label: n.label, type: n.type },
+            ...(n.position ? { position: n.position } : {}),
+          })),
+          ...graphData.edges.map((e) => ({
+            data: { id: e.id, source: e.source, target: e.target },
+          })),
+        ];
+
+        const hasPositions = graphData.nodes.every((n) => Boolean(n.position));
+
+        const cy = cytoscape({
+          container: el,
+          elements,
+          style: buildStyle(readColors()),
+          layout: hasPositions
+            ? { name: 'preset', fit: true, padding: 48 }
+            : {
+                name: 'cose',
+                animate: false,
+                fit: true,
+                padding: 40,
+                nodeRepulsion: () => 9000,
+                idealEdgeLength: () => 120,
+                nodeOverlap: 36,
+                gravity: 0.9,
+                numIter: 1200,
+                nodeDimensionsIncludeLabels: true,
+                randomize: true,
+              },
+          minZoom: 0.35,
+          maxZoom: 2.5,
+          wheelSensitivity: 0.2,
+          boxSelectionEnabled: false,
+        });
+
+        // 节点少的时候 fit 会把图缩得很小，导致标签看不清，这里兜一个下限
+        if (cy.zoom() < 1) {
+          cy.zoom(1);
+          cy.center();
+        }
+
+        cy.on('tap', 'node', (evt) => {
+          const id = evt.target.id();
+          window.location.href = withBase(`/g/${id}/`);
+        });
+
+        cy.on('mouseover', 'node', (evt) => {
+          const node = evt.target;
+          cy.elements().addClass('dim');
+          node.closedNeighborhood().removeClass('dim');
+          el.style.cursor = 'pointer';
+        });
+
+        cy.on('mouseout', 'node', () => {
+          cy.elements().removeClass('dim');
+          el.style.cursor = 'grab';
+        });
+
+        window.addEventListener('theme-change', () => {
+          cy.style().fromJson(buildStyle(readColors())).update();
+        });
+
+        document.documentElement.setAttribute('data-graph-ready', '');
+      } catch (err) {
+        // 图挂了就保留目录，不让用户卡在空白区域
+        console.warn('[graph] 渲染失败，已回退到目录视图', err);
+      }
+    };
+
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((e) => e.isIntersecting)) {
+            io.disconnect();
+            void start();
+          }
+        },
+        { rootMargin: '300px' }
+      );
+      io.observe(el);
+    } else {
+      void start();
+    }
+  }
+</script>

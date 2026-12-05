@@ -26,6 +26,8 @@
 personal-site/
 ├── src/
 │   ├── config.ts            ← 站点配置（站名、作者、导航、评论）
+│   ├── data/
+│   │   └── graph.json       ← 首页那张站点地图（节点 + 连线）
 │   ├── content.config.ts    ← 内容集合的字段定义
 │   ├── content/
 │   │   ├── posts/           ← 文章，一篇一个 .md
@@ -36,9 +38,12 @@ personal-site/
 │   │   ├── Header.astro
 │   │   ├── Footer.astro
 │   │   ├── PostCard.astro
-│   │   └── Comments.astro   ← 评论区（Waline / Giscus 二选一）
+│   │   ├── GraphView.astro   ← 首页的交互式地图（含无 JS 兜底目录）
+│   │   └── Comments.astro    ← 评论区（Waline / Giscus 二选一）
 │   ├── pages/               ← 路由，文件名即网址
-│   │   ├── index.astro      首页
+│   │   ├── index.astro      首页（地图 + 专栏 + 最近文章）
+│   │   ├── g/[id].astro     地图节点页
+│   │   ├── admin/index.astro 可视化编辑器（不索引）
 │   │   ├── posts/           文章列表 + 文章详情
 │   │   ├── columns/         专栏列表 + 专栏详情
 │   │   ├── tags/[tag].astro 标签页
@@ -47,8 +52,11 @@ personal-site/
 │   │   └── robots.txt.ts
 │   ├── lib/
 │   │   ├── format.ts        ← 日期、阅读时长
+│   │   ├── graph.ts         ← 地图数据的读写与遍历
 │   │   └── url.ts           ← 站内链接统一加上 BASE_PATH
-│   └── styles/global.css    ← 全站样式
+│   └── styles/
+│       ├── global.css       ← 全站样式
+│       └── graph.css        ← 地图与编辑器样式
 ├── public/                  ← 原样拷贝到输出根目录
 │   ├── favicon.svg
 │   └── .nojekyll            ← 告诉 GitHub Pages 不要用 Jekyll 处理
@@ -79,6 +87,42 @@ GitHub Pages 的地址有两种形态，取决于仓库名：
 只有绑自定义域名时才需要覆盖，在 `.github/workflows/deploy.yml` 的 Build 步骤加 `SITE_URL` / `BASE_PATH` 两个环境变量即可。
 
 代码里所有站内链接都经过 `src/lib/url.ts` 的 `withBase()` 处理，你不需要手动改任何组件。
+
+---
+
+## 站点地图（首页那张图）
+
+首页的树完全由 `src/data/graph.json` 决定，和文章内容是分离的：**删一个节点不会删掉文章**。
+
+```json
+{
+  "nodes": [
+    { "id": "writing", "label": "写作这件事", "type": "column", "slug": "writing" }
+  ],
+  "edges": [
+    { "id": "e1", "source": "root", "target": "writing" }
+  ]
+}
+```
+
+| 字段 | 说明 |
+| --- | --- |
+| `id` | 唯一标识，同时是节点页地址 `/g/<id>/` |
+| `label` | 图上显示的文字 |
+| `type` | `root` / `column` / `post` / `note`，决定节点的大小和样式 |
+| `slug` | 可选，指向真实文章或专栏；有它节点页会出现"阅读全文" |
+| `position` | 可选，拖拽后的坐标；没有就用自动布局 |
+| `edges` | `source` → `target`，可以有环 |
+
+三种改法：
+
+| 方式 | 适合 |
+| --- | --- |
+| 打开 `/admin/` 用可视化编辑器 | 拖节点、连线、改名，点保存直接提交到仓库 |
+| 直接编辑 `graph.json` | 批量调整、脚本生成 |
+| 改完双击 `推送.cmd` | 和写文章一样 |
+
+`/admin/` 第一次使用需要一枚 GitHub **Fine-grained token**（只授权本仓库的 Contents 读写），页面里有说明。令牌只存在本机浏览器，不会进仓库。
 
 ---
 

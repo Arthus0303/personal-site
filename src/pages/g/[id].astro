@@ -1,0 +1,90 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { graph, childrenOf, parentsOf, contentHref, nodeHref } from '../../lib/graph';
+import { withBase } from '../../lib/url';
+import '../../styles/graph.css';
+
+export function getStaticPaths() {
+  return graph.nodes.map((node) => ({
+    params: { id: node.id },
+    props: { node },
+  }));
+}
+
+const { node } = Astro.props;
+
+const kids = childrenOf(node.id);
+const parents = parentsOf(node.id);
+const href = contentHref(node);
+
+const typeLabel: Record<string, string> = {
+  root: '站点',
+  column: '专栏',
+  post: '文章',
+  note: '节点',
+};
+---
+
+<BaseLayout title={node.label} description={node.description ?? `${node.label} — ${typeLabel[node.type]}`}>
+  <section class="wrap page-title narrow">
+    <a class="back-link" href={withBase('/')}>← 站点地图</a>
+    <p class="node-type">{typeLabel[node.type]}</p>
+    <h1>{node.label}</h1>
+    {node.description && <p>{node.description}</p>}
+  </section>
+
+  <div class="wrap narrow section">
+    {
+      href && (
+        <p class="node-link">
+          <a class="node-link-btn" href={withBase(href)}>
+            阅读全文 →
+          </a>
+        </p>
+      )
+    }
+
+    {
+      kids.length > 0 && (
+        <div class="node-block">
+          <h2>下级节点</h2>
+          <ul class="node-children">
+            {kids.map((child) => (
+              <li>
+                <a href={withBase(nodeHref(child.id))}>
+                  <span class={`dot dot-${child.type}`} aria-hidden="true" />
+                  <span>{child.label}</span>
+                </a>
+                {contentHref(child) && (
+                  <a class="node-jump" href={withBase(contentHref(child)!)}>
+                    内容 →
+                  </a>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )
+    }
+
+    {
+      parents.length > 0 && (
+        <div class="node-block">
+          <h2>上级节点</h2>
+          <ul class="node-children">
+            {parents.map((parent) => (
+              <li>
+                <a href={withBase(nodeHref(parent.id))}>
+                  <span class={`dot dot-${parent.type}`} aria-hidden="true" />
+                  <span>{parent.label}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )
+    }
+
+    {kids.length === 0 && parents.length === 0 && <p class="empty-state">这是一个孤立节点。</p>}
+  </div>
+</BaseLayout>
