@@ -466,3 +466,24 @@ html:not([data-graph-ready]) .map-controls {
   background: transparent;
   color: var(--text);
 }
+
+/* 首页底栏的编辑器入口 */
+.map-foot-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.map-edit {
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  border-bottom: 1px solid transparent;
+  padding-bottom: 1px;
+}
+
+.map-edit:hover {
+  color: var(--text);
+  border-bottom-color: var(--text);
+}

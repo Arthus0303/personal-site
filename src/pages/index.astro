@@ -24,7 +24,10 @@ import { withBase } from '../lib/url';
 
     <footer class="map-foot">
       <span>© {SITE.author}</span>
-      <span class="map-hint">拖拽移动 · 滚轮缩放 · 点击节点进入</span>
+      <span class="map-foot-right">
+        <span class="map-hint">拖拽移动 · 滚轮缩放 · 点击节点进入</span>
+        <a class="map-edit" href={withBase('/admin/')}>编辑</a>
+      </span>
     </footer>
   </div>
 </BaseLayout>
