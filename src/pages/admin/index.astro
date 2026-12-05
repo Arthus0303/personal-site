@@ -201,6 +201,28 @@ const repo = process.env.GITHUB_REPOSITORY || '';
           'curve-style': 'bezier',
         },
       },
+      {
+        selector: '.eh-handle',
+        style: {
+          'background-color': c.text,
+          'border-width': 0,
+          width: 10,
+          height: 10,
+          shape: 'ellipse',
+          'overlay-opacity': 0,
+        },
+      },
+      {
+        selector: '.eh-preview, .eh-ghost-edge',
+        style: {
+          'line-color': c.text,
+          'line-style': 'dashed',
+          'target-arrow-color': c.text,
+          'target-arrow-shape': 'triangle',
+          'arrow-scale': 0.6,
+          'curve-style': 'bezier',
+        },
+      },
       { selector: ':selected', style: { 'border-width': 4.5 } },
     ];
 
