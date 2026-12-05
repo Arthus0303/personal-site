@@ -20,9 +20,6 @@ importers:
       cytoscape:
         specifier: 3.35.0
         version: 3.35.0
-      cytoscape-edgehandles:
-        specifier: 4.0.1
-        version: 4.0.1(cytoscape@3.35.0)
 
 packages:
 
@@ -889,11 +886,6 @@ packages:
     resolution: {integrity: sha512-0LrrStPOdJj+SPCCrGhzryycLjwcgUSHBtxNA8aIDxf0GLsRh1cKYhB00Gd1lDOS4yGH69+SNn13+TWbVHETFQ==}
     engines: {node: ^10 || ^12.20.0 || ^14.13.0 || >=15.0.0, npm: '>=7.0.0'}
 
-  cytoscape-edgehandles@4.0.1:
-    resolution: {integrity: sha512-uSYshkqRZ4luCxK295bEVTg46q4ZW+fwJhcIzMrtfNR7zeAnJ38Z48kUGeu5ibtXkgLbcZAg0YE4ED2dRuaePg==}
-    peerDependencies:
-      cytoscape: ^3.2.0
-
   cytoscape@3.35.0:
     resolution: {integrity: sha512-sMvBIXiGMnhkCaWz2R06FwF/27MNlS+Tqvi17foO9UhnUg3XGZccKjxsvEqQFAQYMSSZmN5SxYzUYlQ0DOJJ3g==}
     engines: {node: '>=0.10'}
@@ -1117,12 +1109,6 @@ packages:
   kleur@3.0.3:
     resolution: {integrity: sha512-eTIzlVOSUR+JxdDFepEYcBMtZ9Qqdef+rnzWdRZuMbOywu5tO2w2N7rqjoANZ5k9vywhL6Br1VRjUIgTQx4E8w==}
     engines: {node: '>=6'}
-
-  lodash.memoize@4.1.2:
-    resolution: {integrity: sha512-t7j+NzmgnQzTAYXcsHYLgimltOV1MXHtlOWf6GjL9Kj8GK5FInw5JotxvbOs+IvV1/Dzo04/fCGfLVs7aXb4Ag==}
-
-  lodash.throttle@4.1.1:
-    resolution: {integrity: sha512-wIkUCfVKpVsWo3JSZlc+8MB5it+2AN5W8J7YVMST30UrvcQNZ1Okbj+rbVniijTWE6FGYy4XJq/rHkas8qJMLQ==}
 
   longest-streak@3.1.0:
     resolution: {integrity: sha512-9Ri+o0JYgehTaVBBDoMqIl8GXtbWg711O3srftcHhZ0dqnETqLaoIK0x17fUw9rFSlK/0NlsKe0Ahhyl5pXE2g==}
@@ -2455,12 +2441,6 @@ snapshots:
     dependencies:
       css-tree: 2.2.1
 
-  cytoscape-edgehandles@4.0.1(cytoscape@3.35.0):
-    dependencies:
-      cytoscape: 3.35.0
-      lodash.memoize: 4.1.2
-      lodash.throttle: 4.1.1
-
   cytoscape@3.35.0: {}
 
   debug@4.4.3:
@@ -2752,10 +2732,6 @@ snapshots:
       argparse: 2.0.1
 
   kleur@3.0.3: {}
-
-  lodash.memoize@4.1.2: {}
-
-  lodash.throttle@4.1.1: {}
 
   longest-streak@3.1.0: {}
 

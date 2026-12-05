@@ -14,7 +14,6 @@
     "@astrojs/rss": "4.0.20",
     "@astrojs/sitemap": "3.7.7",
     "astro": "5.18.2",
-    "cytoscape": "3.35.0",
-    "cytoscape-edgehandles": "4.0.1"
+    "cytoscape": "3.35.0"
   }
 }
