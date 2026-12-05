@@ -1,0 +1,43 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PostCard from '../../components/PostCard.astro';
+
+const posts = (await getCollection('posts', ({ data }) => !data.draft)).sort(
+  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
+);
+
+// 按年份分组
+const byYear = new Map<number, typeof posts>();
+for (const post of posts) {
+  const year = post.data.pubDate.getFullYear();
+  if (!byYear.has(year)) byYear.set(year, []);
+  byYear.get(year)!.push(post);
+}
+const groups = [...byYear.entries()].sort((a, b) => b[0] - a[0]);
+---
+
+<BaseLayout title="全部文章" description="所有已发布的文章。">
+  <section class="wrap page-title">
+    <h1>全部文章</h1>
+    <p>共 {posts.length} 篇，按时间倒序。</p>
+  </section>
+
+  <div class="wrap">
+    {
+      groups.map(([year, items]) => (
+        <section class="section">
+          <div class="section-head">
+            <h2>{year}</h2>
+          </div>
+          <ul class="post-list">
+            {items.map((post) => (
+              <PostCard post={post} />
+            ))}
+          </ul>
+        </section>
+      ))
+    }
+    {posts.length === 0 && <p class="empty-state">还没有文章。</p>}
+  </div>
+</BaseLayout>

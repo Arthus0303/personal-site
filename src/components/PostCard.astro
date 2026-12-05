@@ -1,0 +1,20 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { formatShortDate } from '../lib/format';
+import { withBase } from '../lib/url';
+
+interface Props {
+  post: CollectionEntry<'posts'>;
+}
+
+const { post } = Astro.props;
+const href = withBase(`/posts/${post.id}/`);
+---
+
+<li class="post-item">
+  <a href={href}>
+    <h3>{post.data.title}</h3>
+    <p class="desc">{post.data.description}</p>
+    <time datetime={post.data.pubDate.toISOString()}>{formatShortDate(post.data.pubDate)}</time>
+  </a>
+</li>

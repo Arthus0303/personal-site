@@ -1,0 +1,19 @@
+---
+import { SITE } from '../config';
+import { withBase } from '../lib/url';
+
+const year = new Date().getFullYear();
+const range = SITE.startYear < year ? `${SITE.startYear}–${year}` : `${year}`;
+---
+
+<footer class="site-footer">
+  <div class="wrap inner">
+    <span>© {range} {SITE.author}</span>
+    <div class="links">
+      {SITE.social.github && <a href={SITE.social.github} rel="me noopener" target="_blank">GitHub</a>}
+      {SITE.social.x && <a href={SITE.social.x} rel="me noopener" target="_blank">X</a>}
+      <a href={withBase('/rss.xml')}>RSS</a>
+      <a href={withBase('/about/')}>关于</a>
+    </div>
+  </div>
+</footer>

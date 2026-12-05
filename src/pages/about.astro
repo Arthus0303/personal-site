@@ -1,0 +1,53 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE } from '../config';
+import { withBase } from '../lib/url';
+---
+
+<BaseLayout title="关于" description={`关于 ${SITE.title} 和它的作者。`}>
+  <section class="wrap page-title narrow">
+    <h1>关于</h1>
+    <p>这个站是谁在写，为什么写。</p>
+  </section>
+
+  <div class="wrap narrow article-body">
+    <div class="prose">
+      <h2>这个站是什么</h2>
+      <p>
+        这里是我的个人专栏。比起追热点，我更想写那些值得反复修改的东西：一个想法的来龙去脉，
+        一次失败的复盘，一本读了很久的书。
+      </p>
+      <p>
+        文章按<strong>专栏</strong>组织。每个专栏是一个能持续写下去的主题，不追求更新频率，
+        只保证每篇都认真写完。
+      </p>
+
+      <h2>关于这个站</h2>
+      <p>
+        站名叫 anchor。（这里可以写两三句：你在做什么、关心什么问题、
+        读者能从你这里得到什么。）
+      </p>
+
+      <h2>关于评论</h2>
+      <p>
+        每篇文章底部都可以评论。你可以直接反驳我——被指出错误是写公开笔记最大的好处之一。
+      </p>
+
+      <h2>联系</h2>
+      <ul>
+        {SITE.email && <li>邮箱：<a href={`mailto:${SITE.email}`}>{SITE.email}</a></li>}
+        {SITE.social.github && <li>GitHub：<a href={SITE.social.github}>{SITE.social.github}</a></li>}
+        <li>RSS：<a href={withBase('/rss.xml')}>{withBase('/rss.xml')}</a></li>
+      </ul>
+
+      <h2>版权</h2>
+      <p>
+        除特别注明外，本站文字采用
+        <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh" rel="noopener" target="_blank">
+          CC BY-NC-SA 4.0
+        </a>
+        许可。转载请注明出处。
+      </p>
+    </div>
+  </div>
+</BaseLayout>

@@ -1,0 +1,84 @@
+---
+import { SITE } from '../config';
+
+const { provider, giscus, waline } = SITE.comments;
+
+const giscusReady = Boolean(giscus.repo && giscus.repoId);
+const walineReady = Boolean(waline.serverURL);
+
+const showGiscus = provider === 'giscus' && giscusReady;
+const showWaline = provider === 'waline' && walineReady;
+const isDev = import.meta.env.DEV;
+---
+
+{
+  showGiscus && (
+    <section class="comments" aria-label="评论区">
+      <h2 class="comments-title">评论</h2>
+      <div class="giscus"></div>
+      <script
+        is:inline
+        src="https://giscus.app/client.js"
+        data-repo={giscus.repo}
+        data-repo-id={giscus.repoId}
+        data-category={giscus.category}
+        data-category-id={giscus.categoryId}
+        data-mapping={giscus.mapping}
+        data-strict="0"
+        data-reactions-enabled={giscus.reactionsEnabled}
+        data-emit-metadata="0"
+        data-input-position={giscus.inputPosition}
+        data-theme="preferred_color_scheme"
+        data-lang="zh-CN"
+        data-loading="lazy"
+        crossorigin="anonymous"
+        async
+      />
+      <script is:inline>
+        // 手动切换深浅色时，同步通知 Giscus
+        window.addEventListener('theme-change', function (e) {
+          var iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe || !iframe.contentWindow) return;
+          iframe.contentWindow.postMessage(
+            { giscus: { setConfig: { theme: e.detail === 'dark' ? 'dark' : 'light' } } },
+            'https://giscus.app'
+          );
+        });
+      </script>
+    </section>
+  )
+}
+
+{
+  showWaline && (
+    <section class="comments" aria-label="评论区">
+      <h2 class="comments-title">评论</h2>
+      <div id="waline-root"></div>
+      <link rel="stylesheet" href="https://unpkg.com/@waline/client@v3/dist/waline.css" />
+      <script is:inline type="module" define:vars={{ serverURL: waline.serverURL }}>
+        import { init } from 'https://unpkg.com/@waline/client@v3/dist/waline.mjs';
+        init({
+          el: '#waline-root',
+          serverURL: serverURL,
+          lang: 'zh-CN',
+          dark: 'html[data-theme="dark"]',
+          login: 'enable',
+          requiredMeta: ['nick'],
+        });
+      </script>
+    </section>
+  )
+}
+
+{
+  !showGiscus && !showWaline && isDev && (
+    <section class="comments" aria-label="评论区">
+      <h2 class="comments-title">评论</h2>
+      <div class="comments-placeholder">
+        评论区还没配置。打开 <code>src/config.ts</code>，把
+        <code>SITE.comments.waline.serverURL</code> 填成你部署好的 Waline 地址
+        （步骤见 WALINE.md），评论框就会出现。
+      </div>
+    </section>
+  )
+}

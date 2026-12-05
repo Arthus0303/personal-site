@@ -1,0 +1,49 @@
+---
+import { getCollection, type CollectionEntry } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PostCard from '../../components/PostCard.astro';
+import { withBase } from '../../lib/url';
+
+export async function getStaticPaths() {
+  const columns = await getCollection('columns', ({ data }) => !data.draft);
+  return columns.map((column) => ({
+    params: { slug: column.id },
+    props: { column },
+  }));
+}
+
+interface Props {
+  column: CollectionEntry<'columns'>;
+}
+
+const { column } = Astro.props;
+
+const posts = (
+  await getCollection('posts', ({ data }) => !data.draft && data.column === column.id)
+).sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
+---
+
+<BaseLayout title={column.data.title} description={column.data.description}>
+  <section class="wrap page-title">
+    <a class="back-link" href={withBase('/columns/')}>← 全部专栏</a>
+    <h1>{column.data.title}</h1>
+    <p>{column.data.description}</p>
+  </section>
+
+  <div class="wrap section">
+    <div class="section-head">
+      <h2>{posts.length} 篇</h2>
+    </div>
+    {
+      posts.length > 0 ? (
+        <ul class="post-list">
+          {posts.map((post) => (
+            <PostCard post={post} />
+          ))}
+        </ul>
+      ) : (
+        <p class="empty-state">这个专栏还在准备中。</p>
+      )
+    }
+  </div>
+</BaseLayout>

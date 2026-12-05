@@ -1,0 +1,76 @@
+---
+import { getCollection, render, type CollectionEntry } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Comments from '../../components/Comments.astro';
+import { formatDate, readingTime } from '../../lib/format';
+import { withBase } from '../../lib/url';
+
+export async function getStaticPaths() {
+  const posts = await getCollection('posts', ({ data }) => !data.draft);
+  return posts.map((post) => ({
+    params: { slug: post.id },
+    props: { post },
+  }));
+}
+
+interface Props {
+  post: CollectionEntry<'posts'>;
+}
+
+const { post } = Astro.props;
+const { Content } = await render(post);
+
+const columns = await getCollection('columns');
+const column = post.data.column
+  ? columns.find((c) => c.id === post.data.column)
+  : undefined;
+
+const minutes = readingTime(post.body);
+---
+
+<BaseLayout
+  title={post.data.title}
+  description={post.data.description}
+  type="article"
+  publishedAt={post.data.pubDate}
+  updatedAt={post.data.updatedDate}
+>
+  <article>
+    <header class="wrap narrow article-header">
+      <div class="kicker">
+        <time datetime={post.data.pubDate.toISOString()}>{formatDate(post.data.pubDate)}</time>
+        <span>·</span>
+        <span>{minutes} 分钟</span>
+        {column && (
+          <>
+            <span>·</span>
+            <a href={withBase(`/columns/${column.id}/`)}>{column.data.title}</a>
+          </>
+        )}
+      </div>
+      <h1>{post.data.title}</h1>
+      <p class="sub">{post.data.description}</p>
+      {
+        post.data.tags.length > 0 && (
+          <div class="tag-row">
+            {post.data.tags.map((tag) => (
+              <a class="tag" href={withBase(`/tags/${tag}/`)}>
+                #{tag}
+              </a>
+            ))}
+          </div>
+        )
+      }
+    </header>
+
+    <div class="wrap narrow article-body">
+      <div class="prose">
+        <Content />
+      </div>
+      <Comments />
+      <p style="margin-top:2.5rem">
+        <a class="back-link" href={withBase('/posts/')}>← 返回文章列表</a>
+      </p>
+    </div>
+  </article>
+</BaseLayout>
