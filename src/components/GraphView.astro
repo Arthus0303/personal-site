@@ -144,6 +144,16 @@ const flat = flattenFromRoot();
             },
           },
           {
+            selector: 'node:active',
+            style: {
+              'border-width': 4.5,
+              'underlay-color': c.text,
+              'underlay-opacity': 0.06,
+              'underlay-padding': 10,
+              'underlay-shape': 'ellipse',
+            },
+          },
+          {
             selector: '.dim',
             style: { opacity: 0.15 },
           },
@@ -225,7 +235,53 @@ const flat = flattenFromRoot();
             if (mode) applyLayout(mode);
           });
         });
-cy.on('tap', 'node', (evt) => {
+        // 拖拽时的橡皮筋：相邻节点跟着走一段，松手回弹
+        let dragState: null | {
+          id: string;
+          start: { x: number; y: number };
+          neighbors: Array<{ node: any; start: { x: number; y: number }; grip: number }>;
+        } = null;
+
+        const GRIP = 0.32;
+
+        cy.on('grab', 'node', (evt: any) => {
+          const node = evt.target;
+          const neighbors = node
+            .neighborhood()
+            .nodes()
+            .map((n: any) => ({
+              node: n,
+              start: { ...n.position() },
+              grip: GRIP,
+            }));
+          dragState = { id: node.id(), start: { ...node.position() }, neighbors };
+        });
+
+        cy.on('drag', 'node', (evt: any) => {
+          if (!dragState || evt.target.id() !== dragState.id) return;
+          const p = evt.target.position();
+          const dx = p.x - dragState.start.x;
+          const dy = p.y - dragState.start.y;
+          for (const item of dragState.neighbors) {
+            item.node.position({
+              x: item.start.x + dx * item.grip,
+              y: item.start.y + dy * item.grip,
+            });
+          }
+        });
+
+        cy.on('dragfree', 'node', () => {
+          if (!dragState) return;
+          for (const item of dragState.neighbors) {
+            item.node.animate(
+              { position: { ...item.start } },
+              { duration: 300, easing: 'ease-out-cubic' }
+            );
+          }
+          dragState = null;
+        });
+
+        cy.on('tap', 'node', (evt) => {
           const id = evt.target.id();
           window.location.href = withBase(`/g/${id}/`);
         });
