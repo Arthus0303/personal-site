@@ -165,8 +165,7 @@ const flat = flattenFromRoot();
           tree: {
             name: 'breadthfirst',
             directed: true,
-            animate: true,
-            animationDuration: 380,
+            animate: false,
             fit: true,
             padding: 80,
             spacingFactor: 1.35,
@@ -175,8 +174,7 @@ const flat = flattenFromRoot();
           },
           force: {
             name: 'cose',
-            animate: true,
-            animationDuration: 380,
+            animate: false,
             fit: true,
             padding: 60,
             nodeRepulsion: () => 26000,
@@ -210,7 +208,7 @@ const flat = flattenFromRoot();
         cy.center();
 
         const applyLayout = (mode: string) => {
-          cy.layout(LAYOUTS[mode]).run();
+          cy.layout({ ...LAYOUTS[mode], animate: true, animationDuration: 380 }).run();
           cy.one('layoutstop', () => {
             if (cy.zoom() < 0.7) cy.zoom(0.7);
             if (cy.zoom() > 1.4) cy.zoom(1.4);
