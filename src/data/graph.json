@@ -5,49 +5,41 @@
       "id": "root",
       "label": "anchor",
       "type": "root",
-      "description": "站点根节点"
+      "description": "站点根节点",
+      "position": {
+        "x": 359,
+        "y": 51
+      }
     },
     {
-      "id": "writing",
-      "label": "写作这件事",
-      "type": "column",
-      "slug": "writing",
-      "description": "关于怎么把一个模糊的念头，变成一篇别人愿意读完的文章。"
+      "id": "nmxap145u",
+      "label": "专栏",
+      "type": "note",
+      "position": {
+        "x": 185,
+        "y": 99
+      }
     },
     {
-      "id": "reading",
-      "label": "阅读与笔记",
-      "type": "column",
-      "slug": "reading",
-      "description": "读完之后，怎么让一本书真的留下点什么。"
-    },
-    {
-      "id": "writing-system",
-      "label": "我的写作系统",
-      "type": "post",
-      "slug": "writing-system",
-      "description": "一个刻意保持简陋的流程：收集、发酵、起草、删改。"
-    },
-    {
-      "id": "notes-are-rewriting",
-      "label": "笔记不是收藏，是重写",
-      "type": "post",
-      "slug": "notes-are-rewriting",
-      "description": "把「我读过」变成「我能用」，中间隔着的不是工具，是一次重写。"
-    },
-    {
-      "id": "why-own-site",
-      "label": "为什么我要有一个自己的网站",
-      "type": "post",
-      "slug": "why-own-site",
-      "description": "平台会改规则，账号可能消失，只有自己的域名和仓库还在。"
+      "id": "nmxap1cwi",
+      "label": "笔记",
+      "type": "note",
+      "position": {
+        "x": 339,
+        "y": 135
+      }
     }
   ],
   "edges": [
-    { "id": "e1", "source": "root", "target": "writing" },
-    { "id": "e2", "source": "root", "target": "reading" },
-    { "id": "e3", "source": "root", "target": "why-own-site" },
-    { "id": "e4", "source": "writing", "target": "writing-system" },
-    { "id": "e5", "source": "reading", "target": "notes-are-rewriting" }
+    {
+      "id": "emxap1hvd",
+      "source": "nmxap145u",
+      "target": "root"
+    },
+    {
+      "id": "emxap1k5m",
+      "source": "nmxap1cwi",
+      "target": "root"
+    }
   ]
 }
